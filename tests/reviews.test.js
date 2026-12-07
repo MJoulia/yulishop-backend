@@ -83,4 +83,22 @@ describe("Reviews", () => {
     await api().delete(`/api/reviews/${review._id}`).set(owner.auth).expect(200);
     await api().delete(`/api/reviews/${review._id}`).set(owner.auth).expect(404);
   });
+
+  // Boundary value analysis: test just inside and just outside each limit
+  it.each([
+    ["comment with 3 characters (minimum)", { rating: 4, comment: "abc" }, 201],
+    ["comment with 2 characters (too short)", { rating: 4, comment: "ab" }, 400],
+    ["comment with 2000 characters (maximum)", { rating: 4, comment: "a".repeat(2000) }, 201],
+    ["comment with 2001 characters (too long)", { rating: 4, comment: "a".repeat(2001) }, 400],
+    ["comment that is only spaces around 2 letters", { rating: 4, comment: "   ab   " }, 400],
+    ["title with 120 characters (maximum)", { rating: 4, title: "t".repeat(120), comment: "Nice" }, 201],
+    ["title with 121 characters (too long)", { rating: 4, title: "t".repeat(121), comment: "Nice" }, 400],
+    ["rating 1 (minimum)", { rating: 1, comment: "Not for me" }, 201],
+    ["rating 5 (maximum)", { rating: 5, comment: "Perfect" }, 201],
+    ["rating 4.5 (not a whole number)", { rating: 4.5, comment: "Almost" }, 400],
+  ])("boundary: %s → %i", async (_name, body, expected) => {
+    const { auth } = await createUser();
+    await api().post(url).set(auth).send(body).expect(expected);
+  });
+
 });
